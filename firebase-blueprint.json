@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private cognitive training profile, level progression, skill ratings, and adaptive difficulty for a NeuroCore user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 200 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "level": {
+          "type": "string",
+          "enum": ["Beginner", "Apprentice", "Observer", "Tactician", "Profiler", "Mentalist"],
+          "maxLength": 24
+        },
+        "xp": { "type": "number" },
+        "streak": { "type": "number" },
+        "longestStreak": { "type": "number" },
+        "lastCompletedDate": { "type": "string", "maxLength": 20 },
+        "baselineCompleted": { "type": "boolean" },
+        "lastWeeklyRetestDate": { "type": "string", "maxLength": 20 },
+        "currentDayNumber": { "type": "number" },
+        "skillRatings": { "type": "object" },
+        "difficultyLevels": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "photoURL",
+        "level",
+        "xp",
+        "streak",
+        "longestStreak",
+        "lastCompletedDate",
+        "baselineCompleted",
+        "lastWeeklyRetestDate",
+        "currentDayNumber",
+        "skillRatings",
+        "difficultyLevels",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TrainingAttempt": {
+      "title": "TrainingAttempt",
+      "description": "Individual module, baseline, retest, or spaced review attempt recorded with score, accuracy, and duration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "maxLength": 20 },
+        "dayNumber": { "type": "number" },
+        "attemptType": {
+          "type": "string",
+          "enum": ["daily_module", "baseline", "weekly_retest", "spaced_review"],
+          "maxLength": 24
+        },
+        "skill": {
+          "type": "string",
+          "enum": ["memory", "speed", "observation", "logic", "psychology", "baseline"],
+          "maxLength": 24
+        },
+        "moduleId": { "type": "string", "maxLength": 100 },
+        "score": { "type": "number" },
+        "correctCount": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "timeTakenSec": { "type": "number" },
+        "difficulty": { "type": "number" },
+        "wrongItemIds": { "type": "array" },
+        "details": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "dayNumber",
+        "attemptType",
+        "skill",
+        "moduleId",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "timeTakenSec",
+        "difficulty",
+        "wrongItemIds",
+        "details",
+        "createdAt"
+      ]
+    },
+    "DailySession": {
+      "title": "DailySession",
+      "description": "Daily session checklist, compulsory psychology completion gate, real-life mission log, and night memory recall journal.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "maxLength": 20 },
+        "dayNumber": { "type": "number" },
+        "completedModules": { "type": "array" },
+        "psychologyDone": { "type": "boolean" },
+        "dayCompleted": { "type": "boolean" },
+        "missionText": { "type": "string", "maxLength": 500 },
+        "missionNote": { "type": "string", "maxLength": 1500 },
+        "missionDone": { "type": "boolean" },
+        "journalRecalledEvents": { "type": "string", "maxLength": 3000 },
+        "journalObservationDetail": { "type": "string", "maxLength": 1500 },
+        "journalClarityRating": { "type": "number" },
+        "journalDone": { "type": "boolean" },
+        "totalScore": { "type": "number" },
+        "totalTimeSec": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "dateKey",
+        "dayNumber",
+        "completedModules",
+        "psychologyDone",
+        "dayCompleted",
+        "missionText",
+        "missionNote",
+        "missionDone",
+        "journalRecalledEvents",
+        "journalObservationDetail",
+        "journalClarityRating",
+        "journalDone",
+        "totalScore",
+        "totalTimeSec",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SpacedReviewItem": {
+      "title": "SpacedReviewItem",
+      "description": "Spaced repetition review item for past psychology lessons and previously missed questions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "maxLength": 100 },
+        "category": {
+          "type": "string",
+          "enum": ["psychology_lesson", "wrong_answer", "memory_card"],
+          "maxLength": 30
+        },
+        "title": { "type": "string", "maxLength": 200 },
+        "prompt": { "type": "string", "maxLength": 1000 },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "number" },
+        "explanation": { "type": "string", "maxLength": 1200 },
+        "intervalDays": { "type": "number" },
+        "easeFactor": { "type": "number" },
+        "repetitions": { "type": "number" },
+        "nextReviewDate": { "type": "string", "maxLength": 20 },
+        "lastResult": { "type": "string", "enum": ["correct", "wrong", "pending"], "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "itemId",
+        "category",
+        "title",
+        "prompt",
+        "options",
+        "correctIndex",
+        "explanation",
+        "intervalDays",
+        "easeFactor",
+        "repetitions",
+        "nextReviewDate",
+        "lastResult",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CoachReport": {
+      "title": "CoachReport",
+      "description": "AI-generated weekly cognitive coaching report analyzing weak areas and next focus.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "weekKey": { "type": "string", "maxLength": 30 },
+        "weakestSkill": { "type": "string", "maxLength": 40 },
+        "strongestSkill": { "type": "string", "maxLength": 40 },
+        "summary": { "type": "string", "maxLength": 2500 },
+        "focusPlan": { "type": "array" },
+        "drillRecommendation": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "weekKey",
+        "weakestSkill",
+        "strongestSkill",
+        "summary",
+        "focusPlan",
+        "drillRecommendation",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only user profile document containing cognitive ratings, level, streak, and adaptive difficulty."
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/TrainingAttempt" },
+      "description": "Private owner-only log of every training module, baseline, weekly retest, and spaced review attempt."
+    },
+    "/users/{userId}/dailySessions/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailySession" },
+      "description": "Private owner-only daily session state, compulsory psychology gate, real-life mission, and night recall journal."
+    },
+    "/users/{userId}/reviewItems/{itemId}": {
+      "schema": { "$ref": "#/entities/SpacedReviewItem" },
+      "description": "Private owner-only spaced-repetition queue of past psychology lessons and wrong answers."
+    },
+    "/users/{userId}/coachReports/{reportId}": {
+      "schema": { "$ref": "#/entities/CoachReport" },
+      "description": "Private owner-only AI coach weekly reports saved for persistent review."
+    }
+  }
+}

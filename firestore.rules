@@ -1,0 +1,307 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSkillMap(m) {
+      return m is map
+        && m.keys().hasAll(['memory', 'speed', 'observation', 'logic', 'psychology'])
+        && m.keys().hasOnly(['memory', 'speed', 'observation', 'logic', 'psychology'])
+        && m.memory is number && m.memory >= 0 && m.memory <= 100
+        && m.speed is number && m.speed >= 0 && m.speed <= 100
+        && m.observation is number && m.observation >= 0 && m.observation <= 100
+        && m.logic is number && m.logic >= 0 && m.logic <= 100
+        && m.psychology is number && m.psychology >= 0 && m.psychology <= 100;
+    }
+
+    function isValidDifficultyMap(m) {
+      return m is map
+        && m.keys().hasAll(['memory', 'speed', 'observation', 'logic', 'psychology'])
+        && m.keys().hasOnly(['memory', 'speed', 'observation', 'logic', 'psychology'])
+        && m.memory is number && m.memory >= 1 && m.memory <= 5
+        && m.speed is number && m.speed >= 1 && m.speed <= 5
+        && m.observation is number && m.observation >= 1 && m.observation <= 5
+        && m.logic is number && m.logic >= 1 && m.logic <= 5
+        && m.psychology is number && m.psychology >= 1 && m.psychology <= 5;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'photoURL', 'level', 'xp',
+          'streak', 'longestStreak', 'lastCompletedDate', 'baselineCompleted',
+          'lastWeeklyRetestDate', 'currentDayNumber', 'skillRatings',
+          'difficultyLevels', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'photoURL', 'level', 'xp',
+          'streak', 'longestStreak', 'lastCompletedDate', 'baselineCompleted',
+          'lastWeeklyRetestDate', 'currentDayNumber', 'skillRatings',
+          'difficultyLevels', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 200
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.level is string && data.level in ['Beginner', 'Apprentice', 'Observer', 'Tactician', 'Profiler', 'Mentalist']
+        && data.xp is number && data.xp >= 0 && data.xp <= 10000000
+        && data.streak is number && data.streak >= 0 && data.streak <= 10000
+        && data.longestStreak is number && data.longestStreak >= 0 && data.longestStreak <= 10000
+        && data.lastCompletedDate is string && data.lastCompletedDate.size() <= 20
+        && data.baselineCompleted is bool
+        && data.lastWeeklyRetestDate is string && data.lastWeeklyRetestDate.size() <= 20
+        && data.currentDayNumber is number && data.currentDayNumber >= 1 && data.currentDayNumber <= 3650
+        && isValidSkillMap(data.skillRatings)
+        && isValidDifficultyMap(data.difficultyLevels)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrainingAttempt(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'dateKey', 'dayNumber', 'attemptType', 'skill', 'moduleId',
+          'score', 'correctCount', 'totalQuestions', 'timeTakenSec', 'difficulty',
+          'wrongItemIds', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'dateKey', 'dayNumber', 'attemptType', 'skill', 'moduleId',
+          'score', 'correctCount', 'totalQuestions', 'timeTakenSec', 'difficulty',
+          'wrongItemIds', 'details', 'createdAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20
+        && data.dayNumber is number && data.dayNumber >= 0 && data.dayNumber <= 3650
+        && data.attemptType is string && data.attemptType in ['daily_module', 'baseline', 'weekly_retest', 'spaced_review']
+        && data.skill is string && data.skill in ['memory', 'speed', 'observation', 'logic', 'psychology', 'baseline']
+        && data.moduleId is string && data.moduleId.size() >= 1 && data.moduleId.size() <= 100
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 200
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 200
+        && data.timeTakenSec is number && data.timeTakenSec >= 0 && data.timeTakenSec <= 7200
+        && data.difficulty is number && data.difficulty >= 1 && data.difficulty <= 5
+        && data.wrongItemIds is list && data.wrongItemIds.size() <= 30
+        && (data.wrongItemIds.size() == 0 || (data.wrongItemIds[0] is string && data.wrongItemIds[0].size() <= 100))
+        && data.details is string && data.details.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDailySession(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'dateKey', 'dayNumber', 'completedModules', 'psychologyDone',
+          'dayCompleted', 'missionText', 'missionNote', 'missionDone',
+          'journalRecalledEvents', 'journalObservationDetail', 'journalClarityRating',
+          'journalDone', 'totalScore', 'totalTimeSec', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'dateKey', 'dayNumber', 'completedModules', 'psychologyDone',
+          'dayCompleted', 'missionText', 'missionNote', 'missionDone',
+          'journalRecalledEvents', 'journalObservationDetail', 'journalClarityRating',
+          'journalDone', 'totalScore', 'totalTimeSec', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20
+        && data.dayNumber is number && data.dayNumber >= 1 && data.dayNumber <= 3650
+        && data.completedModules is list && data.completedModules.size() <= 10
+        && (data.completedModules.size() == 0 || (data.completedModules[0] is string && data.completedModules[0].size() <= 30))
+        && data.psychologyDone is bool
+        && data.dayCompleted is bool
+        && (!data.dayCompleted || data.psychologyDone == true)
+        && data.missionText is string && data.missionText.size() <= 500
+        && data.missionNote is string && data.missionNote.size() <= 1500
+        && data.missionDone is bool
+        && data.journalRecalledEvents is string && data.journalRecalledEvents.size() <= 3000
+        && data.journalObservationDetail is string && data.journalObservationDetail.size() <= 1500
+        && data.journalClarityRating is number && data.journalClarityRating >= 1 && data.journalClarityRating <= 5
+        && data.journalDone is bool
+        && data.totalScore is number && data.totalScore >= 0 && data.totalScore <= 100
+        && data.totalTimeSec is number && data.totalTimeSec >= 0 && data.totalTimeSec <= 14400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSpacedReviewItem(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'itemId', 'category', 'title', 'prompt', 'options',
+          'correctIndex', 'explanation', 'intervalDays', 'easeFactor',
+          'repetitions', 'nextReviewDate', 'lastResult', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'itemId', 'category', 'title', 'prompt', 'options',
+          'correctIndex', 'explanation', 'intervalDays', 'easeFactor',
+          'repetitions', 'nextReviewDate', 'lastResult', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 100
+        && data.category is string && data.category in ['psychology_lesson', 'wrong_answer', 'memory_card']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 1000
+        && data.options is list && data.options.size() >= 2 && data.options.size() <= 6
+        && data.options[0] is string && data.options[0].size() <= 300
+        && data.correctIndex is number && data.correctIndex >= 0 && data.correctIndex < data.options.size()
+        && data.explanation is string && data.explanation.size() <= 1200
+        && data.intervalDays is number && data.intervalDays >= 0 && data.intervalDays <= 3650
+        && data.easeFactor is number && data.easeFactor >= 1.1 && data.easeFactor <= 4.0
+        && data.repetitions is number && data.repetitions >= 0 && data.repetitions <= 500
+        && data.nextReviewDate is string && data.nextReviewDate.size() >= 8 && data.nextReviewDate.size() <= 20
+        && data.lastResult is string && data.lastResult in ['correct', 'wrong', 'pending']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachReport(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'weekKey', 'weakestSkill', 'strongestSkill',
+          'summary', 'focusPlan', 'drillRecommendation', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'weekKey', 'weakestSkill', 'strongestSkill',
+          'summary', 'focusPlan', 'drillRecommendation', 'createdAt'
+        ])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.weekKey is string && data.weekKey.size() >= 4 && data.weekKey.size() <= 30
+        && data.weakestSkill is string && data.weakestSkill.size() >= 1 && data.weakestSkill.size() <= 40
+        && data.strongestSkill is string && data.strongestSkill.size() >= 1 && data.strongestSkill.size() <= 40
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 2500
+        && data.focusPlan is list && data.focusPlan.size() >= 1 && data.focusPlan.size() <= 6
+        && data.focusPlan[0] is string && data.focusPlan[0].size() <= 300
+        && data.drillRecommendation is string && data.drillRecommendation.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    // User Profile (PII isolated to owner only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'level', 'xp', 'streak', 'longestStreak',
+            'lastCompletedDate', 'baselineCompleted', 'lastWeeklyRetestDate',
+            'currentDayNumber', 'skillRatings', 'difficultyLevels', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      // Attempts History (append-only log)
+      match /attempts/{attemptId} {
+        allow get: if isValidId(userId) && isValidId(attemptId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(attemptId)
+          && isOwner(userId)
+          && isValidTrainingAttempt(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update, delete: if false;
+      }
+
+      // Daily Sessions (compulsory psychology gate + mission + night journal)
+      match /dailySessions/{dateKey} {
+        allow get: if isValidId(userId) && isValidId(dateKey) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(dateKey)
+          && isOwner(userId)
+          && incoming().dateKey == dateKey
+          && isValidDailySession(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(dateKey)
+          && isOwner(userId)
+          && isValidDailySession(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().dateKey == existing().dateKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (incoming().diff(existing()).affectedKeys().hasOnly([
+              'completedModules', 'psychologyDone', 'dayCompleted', 'totalScore', 'totalTimeSec', 'updatedAt'
+            ]))
+            ||
+            (incoming().diff(existing()).affectedKeys().hasOnly([
+              'completedModules', 'missionNote', 'missionDone', 'dayCompleted', 'totalScore', 'totalTimeSec', 'updatedAt'
+            ]))
+            ||
+            (incoming().diff(existing()).affectedKeys().hasOnly([
+              'completedModules', 'journalRecalledEvents', 'journalObservationDetail', 'journalClarityRating', 'journalDone', 'dayCompleted', 'totalScore', 'totalTimeSec', 'updatedAt'
+            ]))
+          );
+        allow delete: if false;
+      }
+
+      // Spaced Review Queue
+      match /reviewItems/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && incoming().itemId == itemId
+          && isValidSpacedReviewItem(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidSpacedReviewItem(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().itemId == existing().itemId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'intervalDays', 'easeFactor', 'repetitions', 'nextReviewDate', 'lastResult', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // AI Coach Reports (append-only)
+      match /coachReports/{reportId} {
+        allow get: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(reportId)
+          && isOwner(userId)
+          && isValidCoachReport(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update, delete: if false;
+      }
+    }
+  }
+}

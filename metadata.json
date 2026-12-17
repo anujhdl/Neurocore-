@@ -1,0 +1,6 @@
+{
+  "name": "NeuroCore",
+  "description": "NeuroCore is a daily brain and observation training system to sharpen memory, thinking speed, visual observation, logical deduction, and human psychology.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
